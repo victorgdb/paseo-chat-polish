@@ -1,0 +1,31 @@
+client/html-frame.ts
+  s_ae0701dc3499e9::t_24d42e9de561fc 11,96-99,101
+server/html.ts
+  s_ae0701dc3499e9::t_99ead069ae68df 3,283
+server/image.ts
+  s_ae0701dc3499e9::t_efb4d85b9dbfc4 3,55-64,69-80,84,91
+server/page-check.ts
+  s_ae0701dc3499e9::t_78fcecf3ff1987 7,10,163-168,178-180
+shared/page.ts
+  s_ae0701dc3499e9::t_d6b06de7c8f4ff 81-85,91,94-101
+test/html.test.mjs
+  s_ae0701dc3499e9::t_50876cbf560f93 55,57-69
+test/images.test.mjs
+  s_ae0701dc3499e9::t_8f352d2cbb619b 2,110-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "db92cdc7f068577fca25c14d159b5e0418529f1f",
+  "prompts": {},
+  "sessions": {
+    "s_ae0701dc3499e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "019c5007-1179-4bab-a95a-d27b673e881a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "victorgdb <victor.debouille@gmail.com>"
+    }
+  }
+}
