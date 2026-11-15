@@ -78,13 +78,25 @@ const BOOT = `(function(){var t=document.getElementById("cp-theme"),r=document.d
 // A page on its own (browser tab) has no chat around it: it takes the chat's background and a centered column.
 const STANDALONE = "html{background:var(--bg)}body{max-width:1120px;margin:0 auto;padding:32px 24px}";
 
+// Agent-written pages may load libraries, styles, fonts and images from https, but can't send what they hold (inlined local images
+// included) through fetch, XHR, WebSocket, beacons or forms, or frame local files (file:// in the page check).
+const PAGE_CSP =
+  "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: data: blob:; style-src 'unsafe-inline' https: data:; img-src data: blob: https:; font-src data: https:; media-src data: blob: https:; worker-src blob:; frame-src https:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+
 /** The agent's page with the theme, kit and boot script first in its head. */
 export function htmlPage(html: string, theme: string, standalone = false) {
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="cp-theme">${theme}</style><style>${KIT}${standalone ? STANDALONE : ""}</style><script>${BOOT}</script>`;
   // ponytail: the first <head>/<html> tag wins, even one inside a comment or script before the real one; scan past those if pages break.
   const open = /<head(?:\s[^>]*)?>/i.exec(html) ?? /<html(?:\s[^>]*)?>/i.exec(html) ?? /^\s*<!doctype[^>]*>/i.exec(html);
-  if (!open) return `<!doctype html><head>${head}</head>${html}`;
+  if (!open) return withPolicy(`<!doctype html><head>${head}</head>${html}`);
   const at = open.index + open[0].length;
   const inHead = /^<head/i.test(open[0]);
-  return html.slice(0, at) + (inHead ? head : `<head>${head}</head>`) + html.slice(at);
+  return withPolicy(html.slice(0, at) + (inHead ? head : `<head>${head}</head>`) + html.slice(at));
+}
+
+/** The policy goes before anything the page wrote, so no script of the page runs ahead of it; after a leading doctype, to keep standards mode. */
+function withPolicy(page: string) {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">`;
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(page);
+  return doctype ? doctype[0] + meta + page.slice(doctype[0].length) : meta + page;
 }

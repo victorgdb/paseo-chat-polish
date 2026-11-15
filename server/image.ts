@@ -1,6 +1,6 @@
 import type { RpcInput } from "@getpaseo/plugin";
 import { readFileSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { lstat, open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,21 +52,41 @@ const MIME: Record<string, string> = {
 };
 const MAX_BYTES = 12 * 1024 * 1024;
 
-// Only image files are served: this RPC must not become a general file reader for the client.
+// Image signatures: an image name on a text file (a .env renamed or linked as logo.png) is not served.
+const SIGNATURES: ReadonlyArray<(head: Buffer) => boolean> = [
+  (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  (b) => b.subarray(0, 4).toString("latin1") === "GIF8",
+  (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP",
+];
+
+// Only image files are served: this RPC must not become a general file reader for the client. Agent-written pages name these paths and
+// can post the inlined data anywhere, so a symlink (a repo's logo.png -> ~/.ssh/id_rsa) or a non-image is refused.
 export async function readImageFile({ path, variant = "original" }: RpcInput<typeof readImage>) {
   const file = path.startsWith("file://") ? fileURLToPath(path) : path;
   const mime = MIME[extname(file).toLowerCase()];
   if (!mime) throw new Error(`Not an image: ${file}`);
-  if ((await stat(file)).size > MAX_BYTES) throw new Error(`Image larger than ${MAX_BYTES / 1024 / 1024} MB: ${file}`);
+  if ((await lstat(file)).isSymbolicLink()) throw new Error(`Not a plain image file: ${file}`);
+  const handle = await open(file, "r");
+  let data: Buffer;
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw new Error(`Not a plain image file: ${file}`);
+    if (info.size > MAX_BYTES) throw new Error(`Image larger than ${MAX_BYTES / 1024 / 1024} MB: ${file}`);
+    data = await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+  if (!SIGNATURES.some((matches) => matches(data))) throw new Error(`Not an image: ${file}`);
   const sharp = variant === "thumbnail" ? loadSharp() : null;
   if (sharp) {
     // Twice the largest tile size (Extra large, 480 × 300), without decoding unbounded pixel counts or sending the original.
-    const preview = await sharp(file, { limitInputPixels: 40_000_000 })
+    const preview = await sharp(data, { limitInputPixels: 40_000_000 })
       .rotate()
       .resize({ width: 960, height: 600, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 75 })
       .toBuffer();
     return { dataUrl: `data:image/webp;base64,${preview.toString("base64")}` };
   }
-  return { dataUrl: `data:${mime};base64,${(await readFile(file)).toString("base64")}` };
+  return { dataUrl: `data:${mime};base64,${data.toString("base64")}` };
 }

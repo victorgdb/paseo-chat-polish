@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, truncate, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -106,4 +106,17 @@ test("file: URLs and paths are read through the server; http, data and blob URLs
     assert.equal(await loadImage(direct, "thumbnail", read), direct);
   }
   assert.equal(asked.length, 3);
+});
+
+test("image.read refuses a symlink and a file that only has an image name", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "chat-polish-image-guard-"));
+  try {
+    await writeFile(join(dir, "secret"), "TOKEN=1");
+    await writeFile(join(dir, "fake.png"), "TOKEN=1");
+    await symlink(join(dir, "secret"), join(dir, "logo.png"));
+    await assert.rejects(readImageFile({ path: join(dir, "logo.png") }), /Not a plain image file/);
+    await assert.rejects(readImageFile({ path: join(dir, "fake.png") }), /Not an image/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

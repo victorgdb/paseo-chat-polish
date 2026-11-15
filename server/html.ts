@@ -1,6 +1,6 @@
 import type { AgentSessionConfig } from "@getpaseo/protocol/agent-types";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -280,7 +280,7 @@ function localServer() {
     if (port !== saved?.port || token !== saved?.token) {
       // Unsaved, the server still works until the plugin stops; only the next start picks a new address.
       await mkdir(cacheDir(), { recursive: true })
-        .then(() => writeFile(addressFile(), JSON.stringify({ port, token })))
+        .then(() => writeFile(addressFile(), JSON.stringify({ port, token }), { mode: 0o600 }).then(() => chmod(addressFile(), 0o600)))
         .catch((error: unknown) => console.warn("[chat-polish] couldn't save the html server's address", error));
     }
     return { server, port, token };

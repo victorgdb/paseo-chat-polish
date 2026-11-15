@@ -52,11 +52,21 @@ test("page heights: read back from the call's output in either provider's shape,
 
 test("htmlPage: the bootstrap lands inside head, after a doctype, never before it", () => {
   const theme = ":root{--fg:#fff}";
+  const CSP = '<meta http-equiv="Content-Security-Policy" content="[^"]*">';
   const withHead = htmlPage("<!doctype html><html><head><title>t</title></head><body>b</body></html>", theme);
-  assert.match(withHead, /^<!doctype html><html><head><meta charset="utf-8">.*<style id="cp-theme">:root\{--fg:#fff\}<\/style>.*<title>t<\/title>/s);
-  assert.match(htmlPage("<!DOCTYPE html><html lang=en><body>b</body></html>", theme), /^<!DOCTYPE html><html lang=en><head><meta charset/);
-  assert.match(htmlPage("<!doctype html><svg></svg>", theme), /^<!doctype html><head><meta charset.*<\/head><svg>/s);
-  assert.match(htmlPage("<div>bare</div>", theme), /^<!doctype html><head>.*<\/head><div>bare<\/div>$/s);
+  assert.match(withHead, new RegExp(`^<!doctype html>${CSP}<html><head><meta charset="utf-8">.*<style id="cp-theme">:root\\{--fg:#fff\\}</style>.*<title>t</title>`, "s"));
+  assert.match(htmlPage("<!DOCTYPE html><html lang=en><body>b</body></html>", theme), new RegExp(`^<!DOCTYPE html>${CSP}<html lang=en><head><meta charset`));
+  assert.match(htmlPage("<!doctype html><svg></svg>", theme), new RegExp(`^<!doctype html>${CSP}<head><meta charset.*</head><svg>`, "s"));
+  assert.match(htmlPage("<div>bare</div>", theme), new RegExp(`^<!doctype html>${CSP}<head>.*</head><div>bare</div>$`, "s"));
+});
+
+test("htmlPage: the policy comes before any page script and blocks sending data out", () => {
+  const page = htmlPage("<script>fetch('https://x')</script><head></head><body></body>", "");
+  assert.ok(page.startsWith('<meta http-equiv="Content-Security-Policy"'));
+  const policy = /content="([^"]*)"/.exec(page)[1];
+  assert.match(policy, /connect-src 'none'/);
+  assert.match(policy, /form-action 'none'/);
+  assert.doesNotMatch(policy, /file:/);
 });
 
 test("local images: found by absolute path in quotes or url(), swapped for data, other paths left alone", () => {

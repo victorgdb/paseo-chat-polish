@@ -8,6 +8,7 @@ import { readHostAppearance, seriesFrom } from "./web";
 declare const navigator: { userAgent: string } | undefined;
 type MessageListener = (event: { source: unknown; data: unknown }) => void;
 declare const window: { addEventListener(type: "message", listener: MessageListener): void; removeEventListener(type: "message", listener: MessageListener): void };
+declare const document: { activeElement: unknown };
 interface HoverTarget {
   addEventListener(type: "mouseenter" | "mouseleave", listener: () => void): void;
   removeEventListener(type: "mouseenter" | "mouseleave", listener: () => void): void;
@@ -92,9 +93,12 @@ export function HtmlFrame({
   useLayoutEffect(() => {
     const onMessage: MessageListener = ({ source, data }) => {
       if (source !== ref.current?.contentWindow) return;
-      const link = frameLink(data);
+      // Links and keys come from the user's clicks and keys in the page, which focus its frame; a page's script posting them on its own
+      // while the user is elsewhere (open URLs in a loop, archive the workspace) is ignored.
+      const focused = document.activeElement === ref.current;
+      const link = focused ? frameLink(data) : undefined;
       if (link) return void openExternalUrl(link).catch((error: unknown) => console.warn("[chat-polish] Opening a page's link failed", error));
-      const key = frameKey(data);
+      const key = focused ? frameKey(data) : undefined;
       // Esc only leaves full screen; a shortcut replays on the frame element, so the app's listeners get it as if the chat had focus.
       if (key?.key === "Escape") return escape.current?.();
       if (key) return void ref.current?.dispatchEvent(new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true }));

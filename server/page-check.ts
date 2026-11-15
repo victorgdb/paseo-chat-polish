@@ -4,8 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
+import { inlineImages, localImages } from "../shared/html.ts";
 import { htmlPage, themeCss } from "../shared/page.ts";
 import { headlessShell } from "./headless-shell.ts";
+import { readImageFile } from "./image.ts";
 
 // The chat's column on desktop and on a phone. The theme only has to lay the page out as the chat does: same fonts, kit and boot script.
 const WIDTHS = [700, 360] as const;
@@ -158,6 +160,12 @@ type StackFrame = { functionName: string; lineNumber: number };
 // check that couldn't run.
 const HUNG = "timed out" as const;
 
+async function withLocalImages(html: string) {
+  const paths = [...new Set(localImages(html).map((image) => image.path))];
+  const entries = await Promise.all(paths.map((path) => readImageFile({ path }).then(({ dataUrl }) => [path, dataUrl] as const, () => undefined)));
+  return inlineImages(html, new Map(entries.filter((entry) => entry !== undefined)));
+}
+
 async function inspect(html: string, executable: string) {
   const profile = await mkdtemp(join(tmpdir(), "chat-polish-check-"));
   const { child, send, listeners } = launch(executable, profile);
@@ -167,8 +175,9 @@ async function inspect(html: string, executable: string) {
   let deadline = setTimeout(() => child.kill(), TIMEOUT_MS);
   try {
     const file = join(profile, "page.html");
-    // Absolute image paths resolve against file:///, so local images load as they will in the chat.
-    await writeFile(file, htmlPage(html, THEME));
+    // Local images are inlined through the same checks as the chat's image.read: the page's policy blocks file:// loads, so a page can't
+    // frame or show other local files in the screenshot the agent gets back.
+    await writeFile(file, htmlPage(await withLocalImages(html), THEME));
     const { targetId } = await send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
     const page = <T = Record<string, unknown>>(method: string, params: object = {}) => send<T>(method, params, sessionId);
