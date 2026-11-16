@@ -280,9 +280,11 @@ function localServer() {
     if (port !== saved?.port || token !== saved?.token) {
       // Unsaved, the server still works until the plugin stops; only the next start picks a new address.
       await mkdir(cacheDir(), { recursive: true })
-        .then(() => writeFile(addressFile(), JSON.stringify({ port, token }), { mode: 0o600 }).then(() => chmod(addressFile(), 0o600)))
+        .then(() => writeFile(addressFile(), JSON.stringify({ port, token }), { mode: 0o600 }))
         .catch((error: unknown) => console.warn("[chat-polish] couldn't save the html server's address", error));
     }
+    // The file holds the MCP bearer token; older versions wrote it world-readable.
+    await chmod(addressFile(), 0o600).catch(() => undefined);
     return { server, port, token };
   })();
   listening.catch(() => (listening = undefined));
