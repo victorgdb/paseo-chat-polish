@@ -1,0 +1,19 @@
+server/html.ts
+  s_ae0701dc3499e9::t_5a54aa483f6ec0 283,286-287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be1b0a9585c8d5116e42463f75ec50a4c5d9e66a",
+  "prompts": {},
+  "sessions": {
+    "s_ae0701dc3499e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "019c5007-1179-4bab-a95a-d27b673e881a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "victorgdb <victor.debouille@gmail.com>"
+    }
+  }
+}
