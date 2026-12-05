@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { openExternalUrl, useAgent, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { openExternalUrl, useAgent, usePaseo, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { copyText, ScrollView, useRevealedText, useToast } from "@getpaseo/plugin/client/react-native";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Image, LayoutAnimation, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
@@ -1460,14 +1460,15 @@ export function RecapItem({ item, theme }: PluginTimelineItemProps<Recap>) {
 }
 
 /** A page an agent published with html_render. Native apps can't run its scripts in a frame, so they name it instead. */
-export function HtmlItem({ item, theme }: PluginTimelineItemProps<HtmlData>) {
+export function HtmlItem({ item, theme, agentId }: PluginTimelineItemProps<HtmlData>) {
   const t = useT();
-  if (Platform.OS === "web") return item.data.stored === undefined ? <HtmlPage {...item.data} theme={theme} /> : <StoredHtmlPage {...item.data} theme={theme} />;
+  if (Platform.OS === "web")
+    return item.data.stored === undefined ? <HtmlPage {...item.data} theme={theme} agentId={agentId} /> : <StoredHtmlPage {...item.data} theme={theme} agentId={agentId} />;
   return <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13, paddingVertical: 4 }}>{t("chat.htmlNative", { title: item.data.title })}</Text>;
 }
 
 /** A page Paseo cut to fit the timeline, loaded whole from where html_render stored it. */
-function StoredHtmlPage({ stored, theme, ...data }: HtmlData & { theme: PluginTheme }) {
+function StoredHtmlPage({ stored, theme, agentId, ...data }: HtmlData & { theme: PluginTheme; agentId: string }) {
   const t = useT();
   const load = useRpc(storedPage);
   const [html, setHtml] = useState<string | null>();
@@ -1486,7 +1487,7 @@ function StoredHtmlPage({ stored, theme, ...data }: HtmlData & { theme: PluginTh
   if (html === null) {
     return <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13, paddingVertical: 4 }}>{t("chat.htmlGone", { title: data.title })}</Text>;
   }
-  return <HtmlPage {...data} html={html} theme={theme} />;
+  return <HtmlPage {...data} html={html} theme={theme} agentId={agentId} />;
 }
 
 /** The page with the local images it names inlined, undefined while they're read; an image that can't be read keeps its path. */
@@ -1508,8 +1509,11 @@ function useInlinedImages(html: string) {
   return done?.source === html ? done.html : undefined;
 }
 
+// The choice each page sent, by page, so a page the chat's list unmounts and mounts again still shows it and can't send a second one.
+const sentReplies = new Map<string, string>();
+
 /** The page in the chat, with full screen, open in browser and copy on hover. Full screen is a second frame, so the page starts over there. */
-function HtmlPage({ html, title, heights, theme }: HtmlData & { theme: PluginTheme }) {
+function HtmlPage({ html, title, heights, theme, agentId }: HtmlData & { theme: PluginTheme; agentId: string }) {
   const page = useInlinedImages(html);
   const c = theme.colors;
   const t = useT();
@@ -1519,6 +1523,23 @@ function HtmlPage({ html, title, heights, theme }: HtmlData & { theme: PluginThe
   const box = useRef<View>(null);
   const hovered = useHovered(box);
   const [full, setFull] = useState(false);
+  const paseo = usePaseo();
+  const [chosen, setChosen] = useState(() => sentReplies.get(html) ?? null);
+  const reply = (text: string) => {
+    if (sentReplies.has(html)) return;
+    sentReplies.set(html, text);
+    setChosen(text);
+    setFull(false);
+    paseo.agents
+      .ref(agentId)
+      .send(text)
+      .catch((error: unknown) => {
+        console.warn("[chat-polish] Sending a page's choice failed", error);
+        sentReplies.delete(html);
+        setChosen(null);
+        toast.error(t("chat.toast.replyFailed"));
+      });
+  };
   // Esc pressed outside the page (its header, after a click on the backdrop); the page passes on its own through onEscape.
   useEffect(() => {
     if (!full) return;
@@ -1554,7 +1575,7 @@ function HtmlPage({ html, title, heights, theme }: HtmlData & { theme: PluginThe
   return (
     <View ref={box}>
       {/* A stand-in at the frame's last size (or the daemon's measured height) while images load, so the chat doesn't move when the page arrives. */}
-      {page === undefined ? <View style={{ height: lastFrameHeight(html, heights) }} /> : <HtmlFrame html={page} id={html} title={title} colors={c} heights={heights} />}
+      {page === undefined ? <View style={{ height: lastFrameHeight(html, heights) }} /> : <HtmlFrame html={page} id={html} title={title} colors={c} heights={heights} chosen={chosen} onReply={reply} />}
       {/* Hidden, not removed, off hover: the buttons stay where the pointer may land, so showing them never moves what is under it. */}
       <View pointerEvents="box-none" style={{ position: "absolute", top: 6, right: 6, flexDirection: "row", gap: 4, opacity: hovered ? 1 : 0 }}>
         {[button("Maximize2", t("chat.fullScreen"), () => setFull(true)), ...shared]}
@@ -1569,7 +1590,7 @@ function HtmlPage({ html, title, heights, theme }: HtmlData & { theme: PluginThe
               {[...shared, button("X", t("chat.closeFullScreen"), () => setFull(false))]}
             </View>
             <View style={{ flex: 1, paddingVertical: 24, paddingHorizontal: 32 }}>
-              <HtmlFrame html={page ?? html} title={title} colors={c} fill onEscape={() => setFull(false)} />
+              <HtmlFrame html={page ?? html} title={title} colors={c} fill onEscape={() => setFull(false)} chosen={chosen} onReply={reply} />
             </View>
           </View>
         </Modal>

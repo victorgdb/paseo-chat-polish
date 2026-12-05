@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FRAME_SANDBOX, fitFrame, frameKey, frameLink, frameReport, heightAt, htmlData } from "../client/html.ts";
+import { FRAME_SANDBOX, fitFrame, frameKey, frameLink, frameReply, frameReport, heightAt, htmlData } from "../client/html.ts";
 import { htmlPage } from "../shared/page.ts";
 import { heightsLine, inlineImages, localImages, pageIdLine, readHeights, readPageId } from "../shared/html.ts";
 import { stepKey } from "../client/steps.ts";
@@ -83,6 +83,10 @@ test("frame messages: keys and links are read only in their own shape", () => {
   assert.equal(frameLink({ type: "cp-html-link", url: "https://paseo.sh/docs" }), "https://paseo.sh/docs");
   assert.equal(frameLink({ type: "cp-html-link", url: "javascript:alert(1)" }), undefined);
   assert.equal(frameLink({ type: "cp-html-link", url: "file:///etc/passwd" }), undefined);
+  assert.equal(frameReply({ type: "cp-html-reply", text: "  B · Ask the client  " }), "B · Ask the client");
+  assert.equal(frameReply({ type: "cp-html-reply", text: "   " }), undefined);
+  assert.equal(frameReply({ type: "cp-html-reply", text: "x".repeat(4001) }), undefined);
+  assert.equal(frameReply({ type: "cp-html-link", text: "B" }), undefined);
 });
 
 test("frameReport: only the frame's own height message counts", () => {

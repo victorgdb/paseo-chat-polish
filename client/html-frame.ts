@@ -1,7 +1,7 @@
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openExternalUrl } from "@getpaseo/plugin/client";
 import { htmlPage, themeCss, type HtmlColors } from "../shared/page.ts";
-import { FRAME_SANDBOX, fitFrame, frameKey, frameLink, frameReport, heightAt } from "./html.ts";
+import { FRAME_SANDBOX, fitFrame, frameKey, frameLink, frameReply, frameReport, heightAt } from "./html.ts";
 import { readHostAppearance, seriesFrom } from "./web";
 
 // Web only (views.tsx checks Platform.OS); just the DOM this module touches.
@@ -48,6 +48,7 @@ export function useHtmlTheme(colors: HtmlColors) {
  * An html_render page in a sandboxed frame: scripts run, but with no same-origin access the page can't reach the app's session or storage.
  * `id` names the page across remounts (its source, before images were inlined). The frame fits the page's reported height (or, with `fill`, its container) and follows the app's theme without reloading, so the page keeps its state.
  * `heights`, the daemon's measurements, size a frame the chat hasn't shown yet, so the page arrives at its size instead of growing into it.
+ * `onReply` gets the text of a [data-reply] choice the user clicked; `chosen`, the one sent (null for none), is marked in the page.
  */
 export function HtmlFrame({
   html,
@@ -57,6 +58,8 @@ export function HtmlFrame({
   heights,
   fill = false,
   onEscape,
+  chosen = null,
+  onReply,
 }: {
   html: string;
   id?: string;
@@ -65,10 +68,16 @@ export function HtmlFrame({
   heights?: ReadonlyArray<readonly [number, number]>;
   fill?: boolean;
   onEscape?: () => void;
+  chosen?: string | null;
+  onReply?: (text: string) => void;
 }) {
   const ref = useRef<Frame | null>(null);
   const escape = useRef(onEscape);
   escape.current = onEscape;
+  const reply = useRef(onReply);
+  reply.current = onReply;
+  const sent = useRef(chosen);
+  sent.current = chosen;
   const css = useHtmlTheme(colors);
   const latest = useRef(css);
   latest.current = css;
@@ -84,6 +93,7 @@ export function HtmlFrame({
     setHeight(size.height);
   };
   const postTheme = () => ref.current?.contentWindow?.postMessage({ type: "cp-html-theme", css: latest.current }, "*");
+  const postChosen = () => ref.current?.contentWindow?.postMessage({ type: "cp-html-replied", text: sent.current }, "*");
   // The frame's width is known from the commit that inserts it, before it's painted: its measured height there.
   useLayoutEffect(() => {
     const width = ref.current?.clientWidth;
@@ -102,6 +112,9 @@ export function HtmlFrame({
       // Esc only leaves full screen; a shortcut replays on the frame element, so the app's listeners get it as if the chat had focus.
       if (key?.key === "Escape") return escape.current?.();
       if (key) return void ref.current?.dispatchEvent(new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true }));
+      // A choice sends a message as the user, so it takes their click too, and only one per page.
+      const text = focused && sent.current === null ? frameReply(data) : undefined;
+      if (text) return reply.current?.(text);
       const report = frameReport(data);
       if (!report) return;
       clearTimeout(shrink.current);
@@ -117,13 +130,14 @@ export function HtmlFrame({
     };
   }, []);
   useEffect(postTheme, [css]);
+  useEffect(postChosen, [chosen]);
   return createElement("iframe", {
     ref,
     srcDoc,
     title,
     // No modals, forms or same-origin access; links reach the chat as messages (see BOOT).
     sandbox: FRAME_SANDBOX,
-    onLoad: postTheme,
+    onLoad: () => (postTheme(), postChosen()),
     style: { display: "block", width: "100%", height: fill ? "100%" : height, border: 0, background: "transparent", colorScheme: /color-scheme:light/.test(css) ? "light" : "dark" },
   });
 }
