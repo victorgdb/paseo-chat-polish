@@ -69,6 +69,13 @@ export function frameLink(data: unknown) {
   return d?.type === "cp-html-link" && typeof d.url === "string" && /^https?:\/\//i.test(d.url) ? d.url : undefined;
 }
 
+/** The text a frame asked to send as the user's message, if `data` is such a request: a click on one of the page's [data-reply] choices. */
+export function frameReply(data: unknown) {
+  const d = data as { type?: unknown; text?: unknown } | null;
+  const text = d?.type === "cp-html-reply" && typeof d.text === "string" ? d.text.trim() : "";
+  return text && text.length <= 4000 ? text : undefined;
+}
+
 /** The content height (and the frame width it was measured at) a frame reports, if `data` is one. */
 export function frameReport(data: unknown): { height: number; width: number } | undefined {
   const d = data as { type?: unknown; height?: unknown; width?: unknown } | null;

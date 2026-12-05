@@ -18,6 +18,7 @@ Page
 - Local images (screenshots, generated images): write their absolute paths, as in src="/abs/shot.png" or CSS url(/abs/bg.webp). PNG, JPEG, GIF or WebP up to 12 MB; the chat inlines them.
 - The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones) and aligned with your text. No page background, no outer card, border or title banner, and no horizontal padding on the outermost element. Use fluid widths.
 - Content sets the height. Never use vh units or height:100% on html or body; give charts and canvases fixed pixel heights.
+- Choices: when the page asks the user to pick (options, a decision, yes or no), give each choice data-reply="…" with the answer as the user would type it, as in <div class="card" data-reply="B · Ask the client">. A click sends that text as the user's next message and dims the other choices, so don't ask for the answer in the chat.
 
 Theme
 These CSS variables follow the user's theme live. Use only them for color, never hard-coded values; a canvas or chart library reads them with getComputedStyle(document.documentElement).getPropertyValue("--fg").
@@ -41,6 +42,7 @@ You have an ${HTML_TOOL} tool that shows an HTML page inline in this chat.
 When to use it
 - Only when the user asks for a visual, in any language: draw, chart, plot, visualize, illustrate, simulate, animate, mock up. Answer everything else in text.
 - Flowcharts, sequence, state, class and ER diagrams: write a \`\`\`mermaid block in your reply instead. The chat draws and lays it out.
+- When a page sets out options for the user to pick from, make each one clickable with data-reply (see the tool's description) rather than asking them to answer in the chat.
 
 Layout rules
 You never see the page you publish, so build it so nothing can overlap, get cut off or move the chat:

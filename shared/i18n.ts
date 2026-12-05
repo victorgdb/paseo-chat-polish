@@ -392,6 +392,7 @@ const en = {
   "chat.toast.openBrowserFailed": "Couldn't open the page in the browser.",
   "chat.toast.copiedHtml": "Copied the page's HTML",
   "chat.toast.copyHtmlFailed": "Couldn't copy the HTML.",
+  "chat.toast.replyFailed": "Couldn't send your choice to the agent.",
 
   // Tool rows
   "tool.running": "Running",
@@ -909,6 +910,7 @@ const zh: Partial<Record<MessageKey, Message>> = {
   "chat.toast.openBrowserFailed": "无法在浏览器中打开页面。",
   "chat.toast.copiedHtml": "已复制页面 HTML",
   "chat.toast.copyHtmlFailed": "无法复制 HTML。",
+  "chat.toast.replyFailed": "无法将你的选择发送给代理。",
 
   "tool.running": "正在运行",
   "tool.ran": "已运行",
