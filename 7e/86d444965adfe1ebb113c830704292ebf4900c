@@ -1,0 +1,23 @@
+package-lock.json
+  s_4adfe076d1ff05::t_35309bb14bd87f 3,9
+package.json
+  s_4adfe076d1ff05::t_13eebe5b73a559 3
+server/html.ts
+  s_4adfe076d1ff05::t_8f876d659cf22e 56-57,158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7e86d444965adfe1ebb113c830704292ebf4900c",
+  "prompts": {},
+  "sessions": {
+    "s_4adfe076d1ff05": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f75f995-53a0-4b9a-853e-50e24b45c633",
+        "model": "unknown"
+      },
+      "human_author": "victorgdb <victor.debouille@gmail.com>"
+    }
+  }
+}
