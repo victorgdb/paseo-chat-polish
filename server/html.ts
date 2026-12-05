@@ -53,7 +53,8 @@ You never see the page you publish, so build it so nothing can overlap, get cut 
 - Animations and controls must not change the page's height: the chat resizes the frame to fit, so the conversation would jump. Reserve space for every state up front: fixed or min-height areas (one that scrolls its overflow is fine), room for rows that appear later, single-line readouts with tabular numbers.
 
 Your reply
-The page appears in the chat where you call the tool, so the reader meets it in that order. Before calling it, write what the reader needs to read the page: the question it answers and what they are looking at, in a few sentences. After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
+The page appears in the chat where you call the tool, so the reader meets it in that order. Before calling it, write what the reader needs to read the page: the question it answers and what they are looking at, in a few sentences. After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step.
+When a reply covers several points that each need a visual (questions, options, steps), make one page per point and publish each right after the text about it: text, page, text, page. Don't collect them at the start or the end of the reply. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
 
 // Only for agents created while the headless shell is installed: html_preview has nothing to lay a page out in without it.
 const PREVIEW_RULE = `- To see a page before publishing it (canvas drawings, dense SVG), call ${HTML_PREVIEW_TOOL}: it reports what ${HTML_TOOL} would reject and, once the page passes, returns a screenshot. It doesn't publish the page, and it means writing the page twice, so skip it for plain layouts.`;
@@ -154,7 +155,7 @@ export async function mcpAnswer(m: RpcMessage) {
   if (check?.problems.length) {
     return text(`The page was laid out as the chat shows it, and a reader would see these problems. Fix them and call ${HTML_TOOL} again; pass force: true only if every one is on purpose.\n- ${check.problems.join("\n- ")}`, true);
   }
-  const shown = "Shown to the reader after the text you wrote before this call. Don't say it's shown and don't describe it; reply in one or two sentences with what it doesn't say: a takeaway, a caveat or a next step.";
+  const shown = "Shown to the reader after the text you wrote before this call. Don't say it's shown and don't describe it; follow it with one or two sentences it doesn't say (a takeaway, a caveat or a next step), then go on to the next point of your reply, if any, with its own page after its text.";
   // The browser is there but the check didn't run (it couldn't start, or failed): the agent should know nothing vouched for the page.
   const unchecked = !check && m.params?.arguments?.force !== true && headlessShell();
   const stored = await savePage(html).then(pageIdLine, (error: unknown) => console.warn("[chat-polish] couldn't store the page", error));
