@@ -11,7 +11,7 @@ import { cacheDir } from "./icons.ts";
 import { checkPage, type PageCheck } from "./page-check.ts";
 
 // The tool's description is the style guide: the model reads it when it builds a page, on every provider.
-const DESCRIPTION = `Show a finished HTML page inline in this chat, above your reply: a chart, table, dashboard, simulation, interactive explainer or UI mockup. Call it only when the user asks for a visual, and once per page, when the page is complete.
+const DESCRIPTION = `Show a finished HTML page inline in this chat, at the point where you call this tool: a chart, table, dashboard, simulation, interactive explainer or UI mockup. Call it only when the user asks for a visual, and once per page, when the page is complete.
 
 Page
 - One self-contained HTML document with inline <style> and <script>. Prefer inline SVG or canvas; load a library from an https CDN only when it saves real work.
@@ -53,7 +53,7 @@ You never see the page you publish, so build it so nothing can overlap, get cut 
 - Animations and controls must not change the page's height: the chat resizes the frame to fit, so the conversation would jump. Reserve space for every state up front: fixed or min-height areas (one that scrolls its overflow is fine), room for rows that appear later, single-line readouts with tabular numbers.
 
 Your reply
-After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
+The page appears in the chat where you call the tool, so the reader meets it in that order. Before calling it, write what the reader needs to read the page: the question it answers and what they are looking at, in a few sentences. After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
 
 // Only for agents created while the headless shell is installed: html_preview has nothing to lay a page out in without it.
 const PREVIEW_RULE = `- To see a page before publishing it (canvas drawings, dense SVG), call ${HTML_PREVIEW_TOOL}: it reports what ${HTML_TOOL} would reject and, once the page passes, returns a screenshot. It doesn't publish the page, and it means writing the page twice, so skip it for plain layouts.`;
@@ -154,7 +154,7 @@ export async function mcpAnswer(m: RpcMessage) {
   if (check?.problems.length) {
     return text(`The page was laid out as the chat shows it, and a reader would see these problems. Fix them and call ${HTML_TOOL} again; pass force: true only if every one is on purpose.\n- ${check.problems.join("\n- ")}`, true);
   }
-  const shown = "Shown to the reader above your reply. Don't say it's shown and don't describe it; reply in one or two sentences with what it doesn't say: a takeaway, a caveat or a next step.";
+  const shown = "Shown to the reader after the text you wrote before this call. Don't say it's shown and don't describe it; reply in one or two sentences with what it doesn't say: a takeaway, a caveat or a next step.";
   // The browser is there but the check didn't run (it couldn't start, or failed): the agent should know nothing vouched for the page.
   const unchecked = !check && m.params?.arguments?.force !== true && headlessShell();
   const stored = await savePage(html).then(pageIdLine, (error: unknown) => console.warn("[chat-polish] couldn't store the page", error));
