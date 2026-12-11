@@ -19,6 +19,7 @@ Page
 - The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones) and aligned with your text. No page background, no outer card, border or title banner, and no horizontal padding on the outermost element. Use fluid widths.
 - Content sets the height. Never use vh units or height:100% on html or body; give charts and canvases fixed pixel heights.
 - Choices: when the page asks the user to pick (options, a decision, yes or no), give each choice data-reply="…" with the answer as the user would type it, as in <div class="card" data-reply="B · Ask the client">. A click sends that text as the user's next message and dims the other choices, so don't ask for the answer in the chat.
+- Several decisions the user answers together go in one page, and are sent together: wrap each in an element with data-question="…" naming it, as in <div class="card" data-question="2 · Carrier grids">, holding its context and its data-reply choices, and end the page with <button class="primary" data-send>. A click then only selects a choice within its question; the button, enabled once every question has one, sends one message with a line per question ("2 · Carrier grids → OK"). Give each question the context needed to decide without leaving the chat: what was found, what each choice does, what it costs or risks. Add data-chosen to the recommended choice to preselect it.
 
 Theme
 These CSS variables follow the user's theme live. Use only them for color, never hard-coded values; a canvas or chart library reads them with getComputedStyle(document.documentElement).getPropertyValue("--fg").
@@ -42,7 +43,7 @@ You have an ${HTML_TOOL} tool that shows an HTML page inline in this chat.
 When to use it
 - Only when the user asks for a visual, in any language: draw, chart, plot, visualize, illustrate, simulate, animate, mock up. Answer everything else in text.
 - Flowcharts, sequence, state, class and ER diagrams: write a \`\`\`mermaid block in your reply instead. The chat draws and lays it out.
-- When a page sets out options for the user to pick from, make each one clickable with data-reply (see the tool's description) rather than asking them to answer in the chat.
+- When a page sets out options for the user to pick from, make each one clickable with data-reply (see the tool's description) rather than asking them to answer in the chat. Several decisions go in one page as data-question groups with a data-send button, so the user answers them all before anything is sent.
 
 Layout rules
 You never see the page you publish, so build it so nothing can overlap, get cut off or move the chat:
@@ -54,7 +55,7 @@ You never see the page you publish, so build it so nothing can overlap, get cut 
 
 Your reply
 The page appears in the chat where you call the tool, so the reader meets it in that order. Before calling it, write what the reader needs to read the page: the question it answers and what they are looking at, in a few sentences. After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step.
-When a reply covers several points that each need a visual (questions, options, steps), make one page per point and publish each right after the text about it: text, page, text, page. Don't collect them at the start or the end of the reply. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
+When a reply covers several points that each need a visual (charts, options, steps), make one page per point and publish each right after the text about it: text, page, text, page. Don't collect them at the start or the end of the reply. Decisions the user answers together are one point: one page. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
 
 // Only for agents created while the headless shell is installed: html_preview has nothing to lay a page out in without it.
 const PREVIEW_RULE = `- To see a page before publishing it (canvas drawings, dense SVG), call ${HTML_PREVIEW_TOOL}: it reports what ${HTML_TOOL} would reject and, once the page passes, returns a screenshot. It doesn't publish the page, and it means writing the page twice, so skip it for plain layouts.`;
@@ -148,7 +149,8 @@ export async function mcpAnswer(m: RpcMessage) {
   if ((m.params?.name !== TOOL.name && !preview) || typeof html !== "string" || !html.trim()) return text(preview ? "Pass a complete HTML document." : "Pass a title and a complete HTML document.", true);
   if (html.length > 200000) return text("The page is over 200,000 characters; make it smaller.", true);
   const vh = viewportUnit(html);
-  const problem = (vh && `The page uses a viewport height unit (${vh}). Let content set the height, or use fixed pixel heights.`) || scriptError(html) || (await imageError(html));
+  const unsent = /\sdata-question\b/i.test(html) && !/\sdata-send\b/i.test(html) && "The page has data-question groups but no data-send button, so the user can't send their answers. Add <button class=\"primary\" data-send>.";
+  const problem = (vh && `The page uses a viewport height unit (${vh}). Let content set the height, or use fixed pixel heights.`) || unsent || scriptError(html) || (await imageError(html));
   if (preview) return result(previewAnswer(problem, await checkPage(html)));
   if (problem) return text(problem, true);
   const check = m.params?.arguments?.force === true ? undefined : await checkPage(html);
