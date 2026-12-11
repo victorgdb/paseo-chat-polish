@@ -393,6 +393,12 @@ const en = {
   "chat.toast.copiedHtml": "Copied the page's HTML",
   "chat.toast.copyHtmlFailed": "Couldn't copy the HTML.",
   "chat.toast.replyFailed": "Couldn't send your choice to the agent.",
+  "decisions.count": (v: MessageVars) => `${v.n} ${Number(v.n) === 1 ? "decision" : "decisions"}`,
+  "decisions.open": "Open form",
+  "decisions.recommended": "recommended",
+  "decisions.send": "Send answers ({n}/{total})",
+  "decisions.sent": "Answers sent",
+  "decisions.empty": "No decisions to make. When the agent asks for several, its form opens here.",
 
   // Tool rows
   "tool.running": "Running",
@@ -911,6 +917,12 @@ const zh: Partial<Record<MessageKey, Message>> = {
   "chat.toast.copiedHtml": "已复制页面 HTML",
   "chat.toast.copyHtmlFailed": "无法复制 HTML。",
   "chat.toast.replyFailed": "无法将你的选择发送给代理。",
+  "decisions.count": "{n} 项决定",
+  "decisions.open": "打开表单",
+  "decisions.recommended": "推荐",
+  "decisions.send": "发送回答（{n}/{total}）",
+  "decisions.sent": "已发送回答",
+  "decisions.empty": "没有需要做的决定。代理需要你做多个决定时，表单会在这里打开。",
 
   "tool.running": "正在运行",
   "tool.ran": "已运行",

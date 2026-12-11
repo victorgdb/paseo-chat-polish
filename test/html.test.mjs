@@ -7,6 +7,7 @@ import { FRAME_SANDBOX, fitFrame, frameKey, frameLink, frameReply, frameReport, 
 import { htmlPage } from "../shared/page.ts";
 import { heightsLine, inlineImages, localImages, pageIdLine, readHeights, readPageId } from "../shared/html.ts";
 import { stepKey } from "../client/steps.ts";
+import { decisionsProblem, decisionsReply, isDecisionsTool } from "../shared/decisions.ts";
 
 // The Paseo home the headless shell is installed in (~/.paseo, or CI's); the MCP test swaps in an empty one.
 const home = process.env.PASEO_HOME;
@@ -123,6 +124,7 @@ test("MCP over HTTP: lists the tool, rejects vh pages, accepts a good one; confi
     assert.deepEqual(config.toolPolicy.preapproved, [
       { kind: "mcp", server: "chat_polish", tool: "html_render" },
       { kind: "mcp", server: "chat_polish", tool: "html_preview" },
+      { kind: "mcp", server: "chat_polish", tool: "ask_decisions" },
     ]);
     // Paseo refuses to create an OMP agent with a toolPolicy, so the tools ride along unapproved.
     const ompConfig = withHtmlTool({ provider: "omp", systemPrompt: "Base" }, tool);
@@ -131,7 +133,7 @@ test("MCP over HTTP: lists the tool, rejects vh pages, accepts a good one; confi
     // A configured provider gets its base's contract, through a chain of extends; a custom ACP one gets none.
     const providers = { "claude-mobile": { extends: "claude" }, work: { extends: "claude-mobile" }, mine: { extends: "acp" }, loop: { extends: "loop" }, omp: {} };
     assert.deepEqual(["claude-mobile", "work", "mine", "loop", "omp", "codex"].map((id) => baseProvider(id, providers)), ["claude", "claude", "acp", "loop", "omp", "codex"]);
-    assert.equal(withHtmlTool({ provider: "claude-mobile" }, tool, baseProvider("claude-mobile", providers)).toolPolicy.preapproved.length, 2);
+    assert.equal(withHtmlTool({ provider: "claude-mobile" }, tool, baseProvider("claude-mobile", providers)).toolPolicy.preapproved.length, 3);
     assert.equal(withHtmlTool({ provider: "mine" }, tool, baseProvider("mine", providers)).toolPolicy, undefined);
     assert.match(config.systemPrompt, /^Base\n\n# HTML pages\nYou have an html_render tool/);
     // No headless shell in this cache: pages go out unchecked, with nothing to preview them in.
@@ -147,7 +149,7 @@ test("MCP over HTTP: lists the tool, rejects vh pages, accepts a good one; confi
     // No headless shell in this cache, so no preview to offer.
     const [listed, ...others] = (await ask(2, "tools/list")).result.tools;
     assert.equal(listed.name, "html_render");
-    assert.deepEqual(others, []);
+    assert.deepEqual(others.map((t) => t.name), ["ask_decisions"]);
     assert.match(listed.description, /only when the user asks for a visual/);
     const tall = await ask(3, "tools/call", { name: "html_render", arguments: { title: "t", html: "<style>.a{height:100vh}</style>" } });
     assert.equal(tall.result.isError, true);
@@ -242,11 +244,27 @@ test("page check: lays the page out in a browser and names what a reader would s
   // frame, and a passing preview its screenshot.
   const { mcpAnswer } = await import("../server/html.ts");
   const answer = async (name, args) => (await mcpAnswer({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })).result;
-  assert.deepEqual((await mcpAnswer({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools.map((tool) => tool.name), ["html_render", "html_preview"]);
+  assert.deepEqual((await mcpAnswer({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools.map((tool) => tool.name), ["html_render", "html_preview", "ask_decisions"]);
   assert.deepEqual(readHeights(await answer("html_render", { title: "t", html: "<p>hi</p>" })).map(([width]) => width), [360, 480, 600, 700, 840, 1000]);
   assert.deepEqual((await answer("html_preview", { html: "<p>hi</p>" })).content.map((part) => part.type), ["text", "image"]);
 
   // A page whose script never yields is a problem to fix, not a check that couldn't run; the next check runs as usual.
   assert.match((await checkPage("<script>for (;;) {}</script>")).problems.join("\n"), /didn't finish loading within 15s/);
   assert.deepEqual((await checkPage("<p>after</p>")).problems, []);
+});
+
+test("ask_decisions: the server rejects a form that can't be answered, accepts a good one; the reply has a line per question", async () => {
+  const form = { title: "CMP audit", questions: [{ label: "1 · Lumino", choices: ["OK", "Non"], recommended: "OK" }, { label: "2 · K+N", note: "287,41 €", choices: ["OK", "Non"] }] };
+  assert.equal(decisionsProblem(form), undefined);
+  assert.match(decisionsProblem({ ...form, questions: [form.questions[0], form.questions[0]] }), /Two questions are labeled "1 · Lumino"/);
+  assert.match(decisionsProblem({ ...form, questions: [{ ...form.questions[0], recommended: "Maybe" }] }), /recommends "Maybe"/);
+  assert.match(decisionsProblem({ title: "x", questions: [{ label: "a", choices: ["OK"] }] }), /questions\.0\.choices/);
+  assert.equal(decisionsReply(form.questions, { "1 · Lumino": "OK", "2 · K+N": "Non" }), "1 · Lumino → OK\n2 · K+N → Non");
+  assert.ok(isDecisionsTool("mcp__chat_polish__ask_decisions") && isDecisionsTool("chat_polish.ask_decisions") && !isDecisionsTool("mcp__chat_polish__html_render"));
+  // The call never folds into a merged steps row: its own row opens the panel.
+  assert.equal(stepKey(call("mcp__chat_polish__ask_decisions", form)), undefined);
+  const { mcpAnswer } = await import("../server/html.ts");
+  const answer = async (args) => (await mcpAnswer({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "ask_decisions", arguments: args } })).result;
+  assert.equal((await answer(form)).isError, false);
+  assert.equal((await answer({ title: "x", questions: [] })).isError, true);
 });

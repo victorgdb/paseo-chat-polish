@@ -1,5 +1,6 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import type { AgentTimelineItem } from "@getpaseo/protocol/agent-types";
+import { isDecisionsTool } from "../shared/decisions.ts";
 import { isHtmlTool } from "../shared/html.ts";
 import { translate, type Language } from "../shared/i18n.ts";
 import { imageData } from "./model.ts";
@@ -66,7 +67,7 @@ export function stepKey(item: Item): string | undefined {
   if (item.type === "tool_call") {
     const name = toolName(item);
     // An html_render call never joins a run: once it completes it shows as a page, content like a reply.
-    if (item.detail.type === "plan" || TODO_TOOLS.has(name) || isTurnTrigger(item) || DROPPED_TOOLS.has(name) || isHtmlTool(item.name)) return undefined;
+    if (item.detail.type === "plan" || TODO_TOOLS.has(name) || isTurnTrigger(item) || DROPPED_TOOLS.has(name) || isHtmlTool(item.name) || isDecisionsTool(item.name)) return undefined;
     return `t:${item.callId}`;
   }
   // Replies are steps only when Collapse turns folds them (see stepRuns); like thoughts they carry no id in every provider.

@@ -75,6 +75,7 @@ function loadEntry({ os, width }) {
     addTimelineRenderer: noop,
     addCommandCenterItem: noop,
     addScreen: noop,
+    addAgentPanel: noop,
     addSidebarHeaderItem: noop,
   };
   const dispose = entry.default(client);
