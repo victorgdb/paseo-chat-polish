@@ -1,0 +1,29 @@
+node_modules
+  s_605a5be0bddf29::t_37c1448d0a77b2 1
+package-lock.json
+  s_605a5be0bddf29::t_ccc13654316345 3,9
+package.json
+  s_605a5be0bddf29::t_161d52eca99bf8 3
+server/html.ts
+  s_605a5be0bddf29::t_4e7f127ce78a21 22,46,58,152-153
+shared/page.ts
+  s_605a5be0bddf29::t_d3b7b6bc42ef2f 71,80-83
+test/html.test.mjs
+  s_605a5be0bddf29::t_c603f7c2193b77 172-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "79ca28700314d38d7b4a9b5d16c8a05b46ce7851",
+  "prompts": {},
+  "sessions": {
+    "s_605a5be0bddf29": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "14838cc4-40b1-497f-9323-a37a641a3797",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "victorgdb <victor.debouille@gmail.com>"
+    }
+  }
+}
