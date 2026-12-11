@@ -19,6 +19,8 @@ import { getTheme, THEME_CATALOG_ID, themeSchema } from "./shared/theme";
 import { getIconSet, getPrefs, type Prefs } from "./shared/timeline";
 import { HtmlItem, ImagesItem, NoticeItem, StackViewerHost, PlanItem, RecapItem, StepsItem, ThoughtItem, TodoItem, ToolItem } from "./client/views";
 import { htmlData, htmlSchema } from "./client/html";
+import { DECISIONS_PANEL, DecisionsItemRow, DecisionsPanel, decisionsData, setDecisionsHost } from "./client/decisions";
+import { decisionsItemSchema } from "./shared/decisions";
 import { recapSchema } from "./shared/recap";
 
 const KIND = "chat-polish";
@@ -149,6 +151,8 @@ export default function contribute(client: PluginClientContext) {
           }
           const page = htmlData(item);
           if (page) return one("html", page);
+          const form = decisionsData(item);
+          if (form) return one("decisions", form);
           const kind = hideableKind(item);
           if (kind && currentPrefs().hidden.includes(kind)) return { items: [] };
           // Like Paseo: the approval card shows a pending plan, so the call itself stays out of the chat until resolved.
@@ -298,6 +302,9 @@ export default function contribute(client: PluginClientContext) {
   client.addTimelineRenderer({ kind: `${KIND}-steps`, version: 1, schema: stepsSchema, Component: StepsItem });
   client.addTimelineRenderer({ kind: `${KIND}-recap`, version: 1, schema: recapSchema, Component: RecapItem });
   client.addTimelineRenderer({ kind: `${KIND}-html`, version: 1, schema: htmlSchema, Component: HtmlItem });
+  client.addTimelineRenderer({ kind: `${KIND}-decisions`, version: 1, schema: decisionsItemSchema, Component: DecisionsItemRow });
+  setDecisionsHost(client);
+  client.addAgentPanel({ id: DECISIONS_PANEL, title: "Decisions", icon: "ListChecks", locations: ["explorer", "workspace"], Component: DecisionsPanel });
 
   const unbindPromptKeys = bindPromptKeys();
   // Command Center titles follow Paseo's language, so they are registered again when it changes.
@@ -363,6 +370,7 @@ export default function contribute(client: PluginClientContext) {
   client.addSidebarHeaderItem({ id: "dashboard", title: "Chat Polish", Component: DashboardItem });
   return () => {
     clearImageCache();
+    setDecisionsHost(undefined);
     unsetCompact();
     unsubscribeToggles();
     removeToggles.forEach((r) => void r());

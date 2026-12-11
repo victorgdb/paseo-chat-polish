@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
+import { DECISIONS_TOOL, decisionsProblem } from "../shared/decisions.ts";
 import { HTML_PREVIEW_TOOL, HTML_SERVER, HTML_TOOL, heightsLine, localImages, pageIdLine } from "../shared/html.ts";
 import { headlessShell } from "./headless-shell.ts";
 import { cacheDir } from "./icons.ts";
@@ -19,7 +20,7 @@ Page
 - The page sits on the chat background, as wide as the reply column (about 700px on desktop, 360px on phones) and aligned with your text. No page background, no outer card, border or title banner, and no horizontal padding on the outermost element. Use fluid widths.
 - Content sets the height. Never use vh units or height:100% on html or body; give charts and canvases fixed pixel heights.
 - Choices: when the page asks the user to pick (options, a decision, yes or no), give each choice data-reply="…" with the answer as the user would type it, as in <div class="card" data-reply="B · Ask the client">. A click sends that text as the user's next message and dims the other choices, so don't ask for the answer in the chat.
-- Several decisions the user answers together go in one page, and are sent together: wrap each in an element with data-question="…" naming it, as in <div class="card" data-question="2 · Carrier grids">, holding its context and its data-reply choices, and end the page with <button class="primary" data-send>. A click then only selects a choice within its question; the button, enabled once every question has one, sends one message with a line per question ("2 · Carrier grids → OK"). Give each question the context needed to decide without leaving the chat: what was found, what each choice does, what it costs or risks. Add data-chosen to the recommended choice to preselect it.
+- Several decisions the user answers together don't go in a page: explain them in your reply and call ask_decisions, which puts their form beside the chat.
 
 Theme
 These CSS variables follow the user's theme live. Use only them for color, never hard-coded values; a canvas or chart library reads them with getComputedStyle(document.documentElement).getPropertyValue("--fg").
@@ -43,7 +44,7 @@ You have an ${HTML_TOOL} tool that shows an HTML page inline in this chat.
 When to use it
 - Only when the user asks for a visual, in any language: draw, chart, plot, visualize, illustrate, simulate, animate, mock up. Answer everything else in text.
 - Flowcharts, sequence, state, class and ER diagrams: write a \`\`\`mermaid block in your reply instead. The chat draws and lays it out.
-- When a page sets out options for the user to pick from, make each one clickable with data-reply (see the tool's description) rather than asking them to answer in the chat. Several decisions go in one page as data-question groups with a data-send button, so the user answers them all before anything is sent.
+- When a page sets out options for the user to pick from, make each one clickable with data-reply (see the tool's description) rather than asking them to answer in the chat. Several decisions are never a page: see Decisions below.
 
 Layout rules
 You never see the page you publish, so build it so nothing can overlap, get cut off or move the chat:
@@ -55,7 +56,14 @@ You never see the page you publish, so build it so nothing can overlap, get cut 
 
 Your reply
 The page appears in the chat where you call the tool, so the reader meets it in that order. Before calling it, write what the reader needs to read the page: the question it answers and what they are looking at, in a few sentences. After publishing, write one or two sentences the page doesn't already say: a takeaway, a caveat or a next step.
-When a reply covers several points that each need a visual (charts, options, steps), make one page per point and publish each right after the text about it: text, page, text, page. Don't collect them at the start or the end of the reply. Decisions the user answers together are one point: one page. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.`;
+When a reply covers several points that each need a visual (charts, options, steps), make one page per point and publish each right after the text about it: text, page, text, page. Don't collect them at the start or the end of the reply. Never say the page is shown, above, ready or rendered, and never reply with only punctuation.
+
+# Decisions
+When you need the user to settle two or more decisions (approve tickets, pick options, OK or not), use ${DECISIONS_TOOL}. The user reads your reply in the chat while its form stays open beside it, so the reply carries the reasoning and the form only the choices.
+- In your reply, give each decision its own short section, headed with the label you will give it in the form ("### 3 · Lumino, over 33 pallets"). In plain sentences: what was found, with the figures; what each choice does and what it changes afterwards; what it costs, risks or blocks; and which choice you recommend and why. Write it for someone who hasn't followed the work: no internal names they can't place, no "see above".
+- Then call ${DECISIONS_TOOL} once, with every decision: the same labels, an optional one-line note, the choices, and the one you recommend. Don't repeat the reasoning in the form.
+- End your reply right after the call. The user's answers arrive as your next message, a line per decision ("3 · Lumino, over 33 pallets → OK").
+- A single yes-or-no question can stay in the chat.`;
 
 // Only for agents created while the headless shell is installed: html_preview has nothing to lay a page out in without it.
 const PREVIEW_RULE = `- To see a page before publishing it (canvas drawings, dense SVG), call ${HTML_PREVIEW_TOOL}: it reports what ${HTML_TOOL} would reject and, once the page passes, returns a screenshot. It doesn't publish the page, and it means writing the page twice, so skip it for plain layouts.`;
@@ -79,6 +87,32 @@ const PREVIEW = {
   description: `Lay an HTML page out exactly as ${HTML_TOOL} would, without publishing it, and get back what ${HTML_TOOL}'s checks would reject, its console output, its height and, once it passes them, a screenshot at 700px wide. Optional: ${HTML_TOOL} runs the same checks itself, and previewing means writing the page twice. Use it for what the checks can't judge (canvas drawings, dense SVG, a look you need to see), then publish the page with ${HTML_TOOL}.`,
   inputSchema: { type: "object", properties: { html: { type: "string", description: "A complete, self-contained HTML document" } }, required: ["html"] },
   annotations: { title: "Preview HTML", readOnlyHint: true },
+};
+const DECISIONS = {
+  name: DECISIONS_TOOL,
+  description: `Put a form for two or more decisions beside the chat: the user picks a choice for each and sends them together, as one message with a line per decision ("<label> → <choice>"). Explain every decision in your reply before calling this (what was found, what each choice does, what it costs or risks, what you recommend); the form carries only labels and choices. Call it once per set of decisions, then end your reply.`,
+  inputSchema: {
+    type: "object",
+    properties: {
+      title: { type: "string", description: "What the decisions are about, a few words" },
+      questions: {
+        type: "array",
+        description: "One per decision, in the order your reply explains them",
+        items: {
+          type: "object",
+          properties: {
+            label: { type: "string", description: "Its number and a few words, the same as its heading in your reply, as in \"3 · Lumino, over 33 pallets\". Unique." },
+            note: { type: "string", description: "Optional: one line the user needs at the moment of choosing, such as the amount at stake" },
+            choices: { type: "array", items: { type: "string" }, description: "2 to 6 short answers, as in [\"OK\", \"Non\"], in the user's language" },
+            recommended: { type: "string", description: "The choice you recommend, exactly as written in choices; preselected" },
+          },
+          required: ["label", "choices"],
+        },
+      },
+    },
+    required: ["title", "questions"],
+  },
+  annotations: { title: "Ask decisions", readOnlyHint: true },
 };
 // The frame grows to fit the page, so a size that follows the viewport grows it again and again. Only stylesheets and style attributes are
 // scanned, so a page that mentions the unit in its text passes; comments match first so their contents are skipped.
@@ -128,7 +162,7 @@ async function imageError(html: string) {
 interface RpcMessage {
   id?: unknown;
   method?: unknown;
-  params?: { protocolVersion?: unknown; name?: unknown; arguments?: { html?: unknown; force?: unknown } };
+  params?: { protocolVersion?: unknown; name?: unknown; arguments?: { html?: unknown; force?: unknown; [key: string]: unknown } };
 }
 
 /**
@@ -142,8 +176,12 @@ export async function mcpAnswer(m: RpcMessage) {
   if (m.method === "initialize") return result({ protocolVersion: m.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: HTML_SERVER, version: "1" } });
   if (m.method === "ping") return result({});
   // html_preview while the headless shell is installed; without it pages go out unchecked and there's nothing to preview them in.
-  if (m.method === "tools/list") return result({ tools: headlessShell() ? [TOOL, PREVIEW] : [TOOL] });
+  if (m.method === "tools/list") return result({ tools: headlessShell() ? [TOOL, PREVIEW, DECISIONS] : [TOOL, DECISIONS] });
   if (m.method !== "tools/call") return { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } };
+  if (m.params?.name === DECISIONS.name) {
+    const problem = decisionsProblem(m.params.arguments);
+    return problem ? text(problem, true) : text("The form is open beside the chat. End your reply now; the user's answers come as their next message.");
+  }
   const html = m.params?.arguments?.html;
   const preview = m.params?.name === PREVIEW.name;
   if ((m.params?.name !== TOOL.name && !preview) || typeof html !== "string" || !html.trim()) return text(preview ? "Pass a complete HTML document." : "Pass a title and a complete HTML document.", true);
@@ -204,7 +242,7 @@ export function withHtmlTool(config: AgentSessionConfig, { url, token }: { url: 
     ...config,
     mcpServers: { ...config.mcpServers, [HTML_SERVER]: { type: "http", url, headers: { Authorization: `Bearer ${token}` }, alwaysLoad: true } },
     ...(PREAPPROVES.has(base) && {
-      toolPolicy: { ...config.toolPolicy, preapproved: [...(config.toolPolicy?.preapproved ?? []), ...[HTML_TOOL, HTML_PREVIEW_TOOL].map((tool) => ({ kind: "mcp" as const, server: HTML_SERVER, tool }))] },
+      toolPolicy: { ...config.toolPolicy, preapproved: [...(config.toolPolicy?.preapproved ?? []), ...[HTML_TOOL, HTML_PREVIEW_TOOL, DECISIONS_TOOL].map((tool) => ({ kind: "mcp" as const, server: HTML_SERVER, tool }))] },
     }),
     systemPrompt: [config.systemPrompt, headlessShell() ? SYSTEM_PROMPT.replace("\n\nYour reply", `\n${PREVIEW_RULE}\n\nYour reply`) : SYSTEM_PROMPT].filter(Boolean).join("\n\n"),
   };
