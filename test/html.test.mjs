@@ -169,6 +169,9 @@ test("MCP over HTTP: lists the tool, rejects vh pages, accepts a good one; confi
     assert.match((await reject('<div style="min-height:100dvh"></div>')).content[0].text, /viewport height unit \(100dvh\)/);
     assert.match((await reject("<script>\nconst a = {;\n</script>")).content[0].text, /^Script 1 has a syntax error on its line 2/);
     assert.equal((await reject('<script type="module">import x from "https://x"</script><script type="application/json">{"a":</script>')).isError, false);
+    // Questions answered together need the button that sends them.
+    assert.match((await reject('<div data-question="1 · A"><button data-reply="OK">OK</button></div>')).content[0].text, /no data-send button/);
+    assert.equal((await reject('<div data-question="1 · A"><button data-reply="OK">OK</button></div><button data-send>Send</button>')).isError, false);
     assert.match((await reject('<img src="/nope/missing.png">')).content[0].text, /could not be read: \/nope\/missing\.png/);
     assert.equal((await reject(`<img src="${join(process.cwd(), "images", "icon.png")}">`)).isError, false);
 
